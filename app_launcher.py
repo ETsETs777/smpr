@@ -162,6 +162,16 @@ class AppLauncher:
             command=self.sort_and_refresh
         ).pack(side=tk.LEFT, padx=5)
         
+        tk.Radiobutton(
+            sort_frame,
+            text="По популярности",
+            variable=self.sort_var,
+            value="popularity",
+            bg='#f0f0f0',
+            font=("Arial", 9),
+            command=self.sort_and_refresh
+        ).pack(side=tk.LEFT, padx=5)
+        
         # Фрейм для списка приложений
         list_frame = tk.Frame(self.root, bg='#f0f0f0')
         list_frame.pack(fill=tk.BOTH, expand=True, padx=20, pady=10)
@@ -251,9 +261,14 @@ class AppLauncher:
         # Применяем сортировку
         sort_by = self.sort_var.get() if hasattr(self, 'sort_var') else 'name'
         if sort_by == 'name':
-            self.filtered_apps.sort(key=lambda x: x['name'].lower())
+            # Избранные сверху, затем по имени
+            self.filtered_apps.sort(key=lambda x: (not x.get('favorite', False), x['name'].lower()))
         elif sort_by == 'type':
-            self.filtered_apps.sort(key=lambda x: (x.get('type', ''), x['name'].lower()))
+            # Избранные сверху, затем по типу и имени
+            self.filtered_apps.sort(key=lambda x: (not x.get('favorite', False), x.get('type', ''), x['name'].lower()))
+        elif sort_by == 'popularity':
+            # Избранные сверху, затем по количеству запусков
+            self.filtered_apps.sort(key=lambda x: (not x.get('favorite', False), -x.get('launch_count', 0), x['name'].lower()))
         
         self.refresh_apps_list()
     
