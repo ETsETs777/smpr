@@ -22,7 +22,6 @@ class AppLauncher:
         self.filtered_apps = self.apps.copy()
         self.launch_history = self.load_history()
         
-        # Настройка логирования
         logging.basicConfig(
             level=logging.INFO,
             format='%(asctime)s - %(levelname)s - %(message)s',
@@ -34,7 +33,6 @@ class AppLauncher:
         self.logger = logging.getLogger(__name__)
         self.logger.info("Application launcher started")
         
-        # Инициализируем счетчики запусков если их нет
         for app in self.apps:
             if 'launch_count' not in app:
                 app['launch_count'] = 0
@@ -45,7 +43,6 @@ class AppLauncher:
         self.refresh_apps_list()
     
     def create_widgets(self):
-        # Заголовок
         header = tk.Label(
             self.root, 
             text="🚀 Лаунчер приложений", 
@@ -55,11 +52,9 @@ class AppLauncher:
         )
         header.pack(pady=10)
         
-        # Фрейм для кнопок управления
         control_frame = tk.Frame(self.root, bg='#f0f0f0')
         control_frame.pack(pady=10)
         
-        # Кнопки управления
         btn_add = tk.Button(
             control_frame,
             text="➕ Добавить",
@@ -138,7 +133,6 @@ class AppLauncher:
         )
         btn_import.pack(side=tk.LEFT, padx=5)
         
-        # Поиск
         search_frame = tk.Frame(self.root, bg='#f0f0f0')
         search_frame.pack(pady=10, padx=20, fill=tk.X)
         
@@ -171,7 +165,6 @@ class AppLauncher:
         )
         btn_clear_search.pack(side=tk.LEFT, padx=2)
         
-        # Сортировка
         sort_frame = tk.Frame(self.root, bg='#f0f0f0')
         sort_frame.pack(pady=5, padx=20, fill=tk.X)
         
@@ -215,15 +208,12 @@ class AppLauncher:
             command=self.sort_and_refresh
         ).pack(side=tk.LEFT, padx=5)
         
-        # Фрейм для списка приложений
         list_frame = tk.Frame(self.root, bg='#f0f0f0')
         list_frame.pack(fill=tk.BOTH, expand=True, padx=20, pady=10)
         
-        # Скроллбар
         scrollbar = tk.Scrollbar(list_frame)
         scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
         
-        # Список приложений
         self.apps_listbox = tk.Listbox(
             list_frame,
             font=("Arial", 11),
@@ -235,10 +225,8 @@ class AppLauncher:
         self.apps_listbox.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
         scrollbar.config(command=self.apps_listbox.yview)
         
-        # Двойной клик для запуска
         self.apps_listbox.bind('<Double-Button-1>', lambda e: self.launch_selected())
         
-        # Контекстное меню (правый клик)
         self.context_menu = tk.Menu(self.root, tearoff=0)
         self.context_menu.add_command(label="▶️ Запустить", command=self.launch_selected)
         self.context_menu.add_separator()
@@ -249,7 +237,6 @@ class AppLauncher:
         
         self.apps_listbox.bind('<Button-3>', self.show_context_menu)
         
-        # Горячие клавиши
         self.root.bind('<Return>', lambda e: self.launch_selected())
         self.root.bind('<Control-n>', lambda e: self.add_app())
         self.root.bind('<Control-e>', lambda e: self.edit_app())
@@ -257,7 +244,6 @@ class AppLauncher:
         self.root.bind('<Control-f>', lambda e: search_entry.focus())
         self.root.bind('<Escape>', lambda e: self.search_var.set("") if self.search_var.get() else self.root.quit())
         
-        # Кнопка запуска
         btn_launch = tk.Button(
             self.root,
             text="▶️ Запустить",
@@ -271,7 +257,6 @@ class AppLauncher:
         )
         btn_launch.pack(pady=10)
         
-        # История запусков
         history_frame = tk.Frame(self.root, bg='#f0f0f0')
         history_frame.pack(pady=5, padx=20, fill=tk.X)
         
@@ -323,7 +308,7 @@ class AppLauncher:
                 with open(self.history_file, 'r', encoding='utf-8') as f:
                     history = json.load(f)
                     if isinstance(history, list):
-                        return history[-10:]  # Последние 10 запусков
+                        return history[-10:]
                     return []
             except:
                 return []
@@ -333,9 +318,9 @@ class AppLauncher:
         """Сохранение истории запусков"""
         try:
             with open(self.history_file, 'w', encoding='utf-8') as f:
-                json.dump(self.launch_history[-20:], f, ensure_ascii=False, indent=2)  # Храним последние 20
+                json.dump(self.launch_history[-20:], f, ensure_ascii=False, indent=2)
         except Exception as e:
-            pass  # Не критично если не сохранится
+            pass
     
     def add_to_history(self, app_name):
         """Добавление в историю"""
@@ -345,7 +330,7 @@ class AppLauncher:
             'time': datetime.now().strftime('%Y-%m-%d %H:%M:%S')
         }
         self.launch_history.append(entry)
-        self.launch_history = self.launch_history[-20:]  # Ограничиваем 20 записями
+        self.launch_history = self.launch_history[-20:]
         self.save_history()
         self.update_history_display()
     
@@ -355,7 +340,7 @@ class AppLauncher:
             self.history_label.config(text="История пуста")
             return
         
-        recent = self.launch_history[-5:]  # Показываем последние 5
+        recent = self.launch_history[-5:]
         history_text = " | ".join([f"{item['name']} ({item['time'].split()[1]})" for item in recent])
         self.history_label.config(text=history_text)
     
@@ -402,13 +387,10 @@ class AppLauncher:
                 if messagebox.askyesno("Подтверждение", 
                     f"Найдено {len(imported_apps)} приложений.\n"
                     f"Добавить к существующим или заменить?"):
-                    # Добавить к существующим
                     self.apps.extend(imported_apps)
                 else:
-                    # Заменить
                     self.apps = imported_apps
                 
-                # Инициализируем поля
                 for app in self.apps:
                     if 'launch_count' not in app:
                         app['launch_count'] = 0
@@ -472,13 +454,10 @@ class AppLauncher:
         # Применяем сортировку
         sort_by = self.sort_var.get() if hasattr(self, 'sort_var') else 'name'
         if sort_by == 'name':
-            # Избранные сверху, затем по имени
             self.filtered_apps.sort(key=lambda x: (not x.get('favorite', False), x['name'].lower()))
         elif sort_by == 'type':
-            # Избранные сверху, затем по типу и имени
             self.filtered_apps.sort(key=lambda x: (not x.get('favorite', False), x.get('type', ''), x['name'].lower()))
         elif sort_by == 'popularity':
-            # Избранные сверху, затем по количеству запусков
             self.filtered_apps.sort(key=lambda x: (not x.get('favorite', False), -x.get('launch_count', 0), x['name'].lower()))
         
         self.refresh_apps_list()
@@ -540,7 +519,6 @@ class AppLauncher:
         
         index = selection[0]
         filtered_app = self.filtered_apps[index]
-        # Находим индекс в основном списке
         app_index = self.apps.index(filtered_app)
         if messagebox.askyesno("Подтверждение", f"Удалить '{filtered_app['name']}'?"):
             app_name = filtered_app['name']
@@ -571,12 +549,10 @@ class AppLauncher:
             elif app_type == 'web':
                 self.launch_web(app)
             
-            # Увеличиваем счетчик запусков
             app['launch_count'] = app.get('launch_count', 0) + 1
             self.save_apps()
-            # Добавляем в историю
             self.add_to_history(app['name'])
-            self.filter_apps()  # Обновляем список для отображения счетчика
+            self.filter_apps()
             self.logger.info(f"Launched app: {app['name']} (type: {app_type})")
         except Exception as e:
             error_msg = f"Не удалось запустить: {str(e)}"
@@ -592,13 +568,12 @@ class AppLauncher:
         
         index = selection[0]
         filtered_app = self.filtered_apps[index]
-        # Находим индекс в основном списке
         app_index = self.apps.index(filtered_app)
         app = self.apps[app_index]
         
         app['favorite'] = not app.get('favorite', False)
         self.save_apps()
-        self.filter_apps()  # Обновляем список
+        self.filter_apps()
         status = "added to" if app['favorite'] else "removed from"
         self.logger.info(f"App '{app['name']}' {status} favorites")
     
@@ -613,19 +588,16 @@ class AppLauncher:
             messagebox.showerror("Ошибка", f"Файл не найден: {path}\n\nПроверьте правильность пути.")
             return
         
-        # Получаем аргументы
         args_str = app.get('args', '').strip()
         args_list = []
         if args_str:
-            # Простой парсинг аргументов (разделение по пробелам)
             args_list = args_str.split()
         
-        # Запуск приложения
         try:
-            if os.name == 'nt':  # Windows
+            if os.name == 'nt':
                 cmd = [path] + args_list
                 subprocess.Popen(cmd, shell=True)
-            else:  # Linux/Mac
+            else:
                 cmd = [path] + args_list
                 subprocess.Popen(cmd)
         except Exception as e:
@@ -634,20 +606,18 @@ class AppLauncher:
     def expand_env_vars(self, text):
         """Подстановка переменных окружения"""
         import re
-        if os.name == 'nt':  # Windows: %VAR%
+        if os.name == 'nt':
             pattern = r'%(\w+)%'
             def replace_var(match):
                 var_name = match.group(1)
                 return os.environ.get(var_name, match.group(0))
             return re.sub(pattern, replace_var, text)
-        else:  # Linux/Mac: ${VAR} или $VAR
-            # Поддержка ${VAR}
+        else:
             pattern = r'\$\{(\w+)\}'
             def replace_var(match):
                 var_name = match.group(1)
                 return os.environ.get(var_name, match.group(0))
             text = re.sub(pattern, replace_var, text)
-            # Поддержка $VAR
             pattern = r'\$(\w+)'
             def replace_var_simple(match):
                 var_name = match.group(1)
@@ -661,17 +631,15 @@ class AppLauncher:
             messagebox.showerror("Ошибка", "Команда не указана")
             return
         
-        # Подстановка переменных окружения
         command = self.expand_env_vars(command)
         
-        # Запуск команды в новом окне cmd
         try:
-            if os.name == 'nt':  # Windows
+            if os.name == 'nt':
                 subprocess.Popen(
                     ['cmd', '/c', 'start', 'cmd', '/k', command],
                     shell=True
                 )
-            else:  # Linux/Mac
+            else:
                 subprocess.Popen(['x-terminal-emulator', '-e', 'bash', '-c', f'{command}; exec bash'])
         except Exception as e:
             messagebox.showerror("Ошибка запуска", f"Не удалось выполнить команду:\n{str(e)}")
@@ -683,7 +651,6 @@ class AppLauncher:
             messagebox.showerror("Ошибка", "URL не указан")
             return
         
-        # Добавляем http:// если протокол не указан
         if not url.startswith(('http://', 'https://')):
             url = 'https://' + url
         
@@ -704,13 +671,11 @@ class AppDialog:
         self.dialog.transient(parent)
         self.dialog.grab_set()
         
-        # Центрирование окна
         self.dialog.update_idletasks()
         x = (self.dialog.winfo_screenwidth() // 2) - (500 // 2)
         y = (self.dialog.winfo_screenheight() // 2) - (400 // 2)
         self.dialog.geometry(f"500x400+{x}+{y}")
         
-        # Данные приложения
         if app_data:
             self.name = app_data.get('name', '')
             self.type = app_data.get('type', 'app')
@@ -728,11 +693,9 @@ class AppDialog:
         
         self.create_widgets()
         
-        # Ожидание закрытия окна
         self.dialog.wait_window()
     
     def create_widgets(self):
-        # Название
         tk.Label(
             self.dialog,
             text="Название:",
@@ -744,7 +707,6 @@ class AppDialog:
         self.name_entry.pack(pady=5)
         self.name_entry.insert(0, self.name)
         
-        # Тип
         tk.Label(
             self.dialog,
             text="Тип:",
@@ -786,7 +748,6 @@ class AppDialog:
             command=self.on_type_change
         ).pack(side=tk.LEFT, padx=10)
         
-        # Путь/Команда/URL
         self.path_frame = tk.Frame(self.dialog, bg='#f0f0f0')
         self.path_frame.pack(pady=10, fill=tk.X, padx=20)
         
@@ -820,7 +781,6 @@ class AppDialog:
         elif self.type == 'web':
             self.path_entry.insert(0, self.url)
         
-        # Аргументы (только для приложений)
         self.args_frame = tk.Frame(self.dialog, bg='#f0f0f0')
         self.args_frame.pack(pady=5, fill=tk.X, padx=20)
         
@@ -840,7 +800,6 @@ class AppDialog:
         else:
             self.args_frame.pack_forget()
         
-        # Подсказка для переменных окружения
         if self.type == 'cmd':
             hint_label = tk.Label(
                 self.dialog,
@@ -852,7 +811,6 @@ class AppDialog:
             )
             hint_label.pack(pady=5, padx=20, anchor=tk.W)
         
-        # Кнопки
         btn_frame = tk.Frame(self.dialog, bg='#f0f0f0')
         btn_frame.pack(pady=20)
         
@@ -884,43 +842,36 @@ class AppDialog:
         """Обновление интерфейса при изменении типа"""
         self.type = self.type_var.get()
         
-        # Очистка поля ввода
         self.path_entry.delete(0, tk.END)
         
         if self.type == 'app':
             self.path_label.config(text="Путь к приложению:")
             self.path_entry.insert(0, self.path)
-            # Показываем кнопку обзора
             for widget in self.path_frame.winfo_children():
                 if isinstance(widget, tk.Frame):
                     for child in widget.winfo_children():
                         if isinstance(child, tk.Button):
                             child.pack(side=tk.LEFT, padx=5)
-            # Показываем поле аргументов
             self.args_frame.pack(pady=5, fill=tk.X, padx=20)
             self.args_entry.delete(0, tk.END)
             self.args_entry.insert(0, self.args)
         elif self.type == 'cmd':
             self.path_label.config(text="Команда для выполнения:")
             self.path_entry.insert(0, self.command)
-            # Скрываем кнопку обзора
             for widget in self.path_frame.winfo_children():
                 if isinstance(widget, tk.Frame):
                     for child in widget.winfo_children():
                         if isinstance(child, tk.Button):
                             child.pack_forget()
-            # Скрываем поле аргументов
             self.args_frame.pack_forget()
         elif self.type == 'web':
             self.path_label.config(text="URL веб-страницы:")
             self.path_entry.insert(0, self.url)
-            # Скрываем кнопку обзора
             for widget in self.path_frame.winfo_children():
                 if isinstance(widget, tk.Frame):
                     for child in widget.winfo_children():
                         if isinstance(child, tk.Button):
                             child.pack_forget()
-            # Скрываем поле аргументов
             self.args_frame.pack_forget()
     
     def browse_file(self):
@@ -951,11 +902,9 @@ class AppDialog:
         """Валидация URL"""
         if not url:
             return False, "URL не может быть пустым"
-        # Простая проверка формата URL
         url_lower = url.lower()
         if url_lower.startswith(('http://', 'https://')):
             return True, ""
-        # Если нет протокола, проверим что это похоже на домен
         if '.' in url and len(url.split('.')) >= 2:
             return True, ""
         return False, "Неверный формат URL"
@@ -982,13 +931,12 @@ class AppDialog:
             messagebox.showwarning("Предупреждение", "Заполните поле пути/команды/URL")
             return
         
-        # Валидация в зависимости от типа
         if app_type == 'app':
             is_valid, error_msg = self.validate_path(path_value)
             if not is_valid:
                 if messagebox.askyesno("Предупреждение", 
                     f"{error_msg}\n\nСохранить все равно?"):
-                    pass  # Пользователь подтвердил
+                    pass
                 else:
                     return
         elif app_type == 'cmd':
@@ -1001,7 +949,7 @@ class AppDialog:
             if not is_valid:
                 if messagebox.askyesno("Предупреждение", 
                     f"{error_msg}\n\nСохранить все равно?"):
-                    pass  # Пользователь подтвердил
+                    pass
                 else:
                     return
         
