@@ -108,6 +108,40 @@ class AppLauncher:
         )
         btn_clear_search.pack(side=tk.LEFT, padx=2)
         
+        # Сортировка
+        sort_frame = tk.Frame(self.root, bg='#f0f0f0')
+        sort_frame.pack(pady=5, padx=20, fill=tk.X)
+        
+        tk.Label(
+            sort_frame,
+            text="Сортировка:",
+            bg='#f0f0f0',
+            font=("Arial", 9)
+        ).pack(side=tk.LEFT, padx=5)
+        
+        self.sort_var = tk.StringVar(value="name")
+        self.sort_var.trace('w', lambda *args: self.sort_and_refresh())
+        
+        tk.Radiobutton(
+            sort_frame,
+            text="По имени",
+            variable=self.sort_var,
+            value="name",
+            bg='#f0f0f0',
+            font=("Arial", 9),
+            command=self.sort_and_refresh
+        ).pack(side=tk.LEFT, padx=5)
+        
+        tk.Radiobutton(
+            sort_frame,
+            text="По типу",
+            variable=self.sort_var,
+            value="type",
+            bg='#f0f0f0',
+            font=("Arial", 9),
+            command=self.sort_and_refresh
+        ).pack(side=tk.LEFT, padx=5)
+        
         # Фрейм для списка приложений
         list_frame = tk.Frame(self.root, bg='#f0f0f0')
         list_frame.pack(fill=tk.BOTH, expand=True, padx=20, pady=10)
@@ -158,15 +192,29 @@ class AppLauncher:
         if os.path.exists(self.apps_file):
             try:
                 with open(self.apps_file, 'r', encoding='utf-8') as f:
-                    return json.load(f)
-            except:
+                    apps = json.load(f)
+                    if not isinstance(apps, list):
+                        return []
+                    return apps
+            except json.JSONDecodeError as e:
+                messagebox.showerror("Ошибка", f"Ошибка чтения файла {self.apps_file}:\n{str(e)}\n\nФайл будет пересоздан.")
+                return []
+            except Exception as e:
+                messagebox.showerror("Ошибка", f"Не удалось загрузить приложения:\n{str(e)}")
                 return []
         return []
     
     def save_apps(self):
         """Сохранение списка приложений в файл"""
-        with open(self.apps_file, 'w', encoding='utf-8') as f:
-            json.dump(self.apps, f, ensure_ascii=False, indent=2)
+        try:
+            with open(self.apps_file, 'w', encoding='utf-8') as f:
+                json.dump(self.apps, f, ensure_ascii=False, indent=2)
+        except Exception as e:
+            messagebox.showerror("Ошибка", f"Не удалось сохранить приложения:\n{str(e)}")
+    
+    def sort_and_refresh(self):
+        """Сортировка и обновление списка"""
+        self.filter_apps()
     
     def filter_apps(self):
         """Фильтрация приложений по поисковому запросу"""
@@ -179,6 +227,14 @@ class AppLauncher:
                 if search_text in app['name'].lower() or
                    search_text in app.get('type', '').lower()
             ]
+        
+        # Применяем сортировку
+        sort_by = self.sort_var.get() if hasattr(self, 'sort_var') else 'name'
+        if sort_by == 'name':
+            self.filtered_apps.sort(key=lambda x: x['name'].lower())
+        elif sort_by == 'type':
+            self.filtered_apps.sort(key=lambda x: (x.get('type', ''), x['name'].lower()))
+        
         self.refresh_apps_list()
     
     def refresh_apps_list(self):
@@ -263,14 +319,17 @@ class AppLauncher:
             return
         
         if not os.path.exists(path):
-            messagebox.showerror("Ошибка", f"Файл не найден: {path}")
+            messagebox.showerror("Ошибка", f"Файл не найден: {path}\n\nПроверьте правильность пути.")
             return
         
         # Запуск приложения
-        if os.name == 'nt':  # Windows
-            subprocess.Popen([path], shell=True)
-        else:  # Linux/Mac
-            subprocess.Popen([path])
+        try:
+            if os.name == 'nt':  # Windows
+                subprocess.Popen([path], shell=True)
+            else:  # Linux/Mac
+                subprocess.Popen([path])
+        except Exception as e:
+            messagebox.showerror("Ошибка запуска", f"Не удалось запустить приложение:\n{str(e)}")
     
     def launch_command(self, app):
         """Запуск команды в cmd/терминале"""
@@ -280,13 +339,16 @@ class AppLauncher:
             return
         
         # Запуск команды в новом окне cmd
-        if os.name == 'nt':  # Windows
-            subprocess.Popen(
-                ['cmd', '/c', 'start', 'cmd', '/k', command],
-                shell=True
-            )
-        else:  # Linux/Mac
-            subprocess.Popen(['x-terminal-emulator', '-e', 'bash', '-c', f'{command}; exec bash'])
+        try:
+            if os.name == 'nt':  # Windows
+                subprocess.Popen(
+                    ['cmd', '/c', 'start', 'cmd', '/k', command],
+                    shell=True
+                )
+            else:  # Linux/Mac
+                subprocess.Popen(['x-terminal-emulator', '-e', 'bash', '-c', f'{command}; exec bash'])
+        except Exception as e:
+            messagebox.showerror("Ошибка запуска", f"Не удалось выполнить команду:\n{str(e)}")
     
     def launch_web(self, app):
         """Открытие веб-страницы"""
@@ -299,7 +361,10 @@ class AppLauncher:
         if not url.startswith(('http://', 'https://')):
             url = 'https://' + url
         
-        webbrowser.open(url)
+        try:
+            webbrowser.open(url)
+        except Exception as e:
+            messagebox.showerror("Ошибка", f"Не удалось открыть веб-страницу:\n{str(e)}")
 
 
 class AppDialog:
