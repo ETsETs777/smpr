@@ -451,7 +451,6 @@ class AppLauncher:
                    search_text in app.get('type', '').lower()
             ]
         
-        # Применяем сортировку
         sort_by = self.sort_var.get() if hasattr(self, 'sort_var') else 'name'
         if sort_by == 'name':
             self.filtered_apps.sort(key=lambda x: (not x.get('favorite', False), x['name'].lower()))
@@ -481,14 +480,13 @@ class AppLauncher:
         """Добавление нового приложения"""
         dialog = AppDialog(self.root, "Добавить приложение")
         if dialog.result:
-            # Инициализируем поля по умолчанию
             if 'launch_count' not in dialog.result:
                 dialog.result['launch_count'] = 0
             if 'favorite' not in dialog.result:
                 dialog.result['favorite'] = False
             self.apps.append(dialog.result)
             self.save_apps()
-            self.filter_apps()  # Обновляем фильтр
+            self.filter_apps()
             self.logger.info(f"Added app: {dialog.result['name']} (type: {dialog.result['type']})")
     
     def edit_app(self):
@@ -500,14 +498,13 @@ class AppLauncher:
         
         index = selection[0]
         filtered_app = self.filtered_apps[index]
-        # Находим индекс в основном списке
         app_index = self.apps.index(filtered_app)
         dialog = AppDialog(self.root, "Редактировать приложение", self.apps[app_index])
         if dialog.result:
             old_name = self.apps[app_index]['name']
             self.apps[app_index] = dialog.result
             self.save_apps()
-            self.filter_apps()  # Обновляем фильтр
+            self.filter_apps()
             self.logger.info(f"Edited app: {old_name} -> {dialog.result['name']}")
     
     def delete_app(self):
@@ -524,7 +521,7 @@ class AppLauncher:
             app_name = filtered_app['name']
             del self.apps[app_index]
             self.save_apps()
-            self.filter_apps()  # Обновляем фильтр
+            self.filter_apps()
             self.logger.info(f"Deleted app: {app_name}")
     
     def launch_selected(self):
@@ -536,7 +533,6 @@ class AppLauncher:
         
         index = selection[0]
         filtered_app = self.filtered_apps[index]
-        # Находим индекс в основном списке
         app_index = self.apps.index(filtered_app)
         app = self.apps[app_index]
         app_type = app.get('type', 'app')
