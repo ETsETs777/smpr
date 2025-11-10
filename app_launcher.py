@@ -14,8 +14,10 @@ class AppLauncher:
         self.root.configure(bg='#f0f0f0')
         
         self.apps_file = "apps.json"
+        self.history_file = "history.json"
         self.apps = self.load_apps()
         self.filtered_apps = self.apps.copy()
+        self.launch_history = self.load_history()
         
         # Инициализируем счетчики запусков если их нет
         for app in self.apps:
@@ -195,6 +197,17 @@ class AppLauncher:
         # Двойной клик для запуска
         self.apps_listbox.bind('<Double-Button-1>', lambda e: self.launch_selected())
         
+        # Контекстное меню (правый клик)
+        self.context_menu = tk.Menu(self.root, tearoff=0)
+        self.context_menu.add_command(label="▶️ Запустить", command=self.launch_selected)
+        self.context_menu.add_separator()
+        self.context_menu.add_command(label="✏️ Редактировать", command=self.edit_app)
+        self.context_menu.add_command(label="⭐ Избранное", command=self.toggle_favorite)
+        self.context_menu.add_separator()
+        self.context_menu.add_command(label="🗑️ Удалить", command=self.delete_app)
+        
+        self.apps_listbox.bind('<Button-3>', self.show_context_menu)
+        
         # Горячие клавиши
         self.root.bind('<Return>', lambda e: self.launch_selected())
         self.root.bind('<Control-n>', lambda e: self.add_app())
@@ -216,6 +229,101 @@ class AppLauncher:
             cursor='hand2'
         )
         btn_launch.pack(pady=10)
+        
+        # История запусков
+        history_frame = tk.Frame(self.root, bg='#f0f0f0')
+        history_frame.pack(pady=5, padx=20, fill=tk.X)
+        
+        tk.Label(
+            history_frame,
+            text="📜 Последние запуски:",
+            bg='#f0f0f0',
+            font=("Arial", 9, "bold")
+        ).pack(side=tk.LEFT, padx=5)
+        
+        self.history_label = tk.Label(
+            history_frame,
+            text="",
+            bg='#f0f0f0',
+            font=("Arial", 9),
+            fg='#666',
+            wraplength=600
+        )
+        self.history_label.pack(side=tk.LEFT, padx=5)
+        
+        btn_clear_history = tk.Button(
+            history_frame,
+            text="Очистить",
+            command=self.clear_history,
+            bg='#757575',
+            fg='white',
+            font=("Arial", 8),
+            padx=10,
+            pady=2,
+            cursor='hand2'
+        )
+        btn_clear_history.pack(side=tk.LEFT, padx=5)
+        
+        self.update_history_display()
+    
+    def show_context_menu(self, event):
+        """Показать контекстное меню"""
+        try:
+            selection = self.apps_listbox.curselection()
+            if selection:
+                self.context_menu.tk_popup(event.x_root, event.y_root)
+        finally:
+            self.context_menu.grab_release()
+    
+    def load_history(self):
+        """Загрузка истории запусков"""
+        if os.path.exists(self.history_file):
+            try:
+                with open(self.history_file, 'r', encoding='utf-8') as f:
+                    history = json.load(f)
+                    if isinstance(history, list):
+                        return history[-10:]  # Последние 10 запусков
+                    return []
+            except:
+                return []
+        return []
+    
+    def save_history(self):
+        """Сохранение истории запусков"""
+        try:
+            with open(self.history_file, 'w', encoding='utf-8') as f:
+                json.dump(self.launch_history[-20:], f, ensure_ascii=False, indent=2)  # Храним последние 20
+        except Exception as e:
+            pass  # Не критично если не сохранится
+    
+    def add_to_history(self, app_name):
+        """Добавление в историю"""
+        from datetime import datetime
+        entry = {
+            'name': app_name,
+            'time': datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+        }
+        self.launch_history.append(entry)
+        self.launch_history = self.launch_history[-20:]  # Ограничиваем 20 записями
+        self.save_history()
+        self.update_history_display()
+    
+    def update_history_display(self):
+        """Обновление отображения истории"""
+        if not self.launch_history:
+            self.history_label.config(text="История пуста")
+            return
+        
+        recent = self.launch_history[-5:]  # Показываем последние 5
+        history_text = " | ".join([f"{item['name']} ({item['time'].split()[1]})" for item in recent])
+        self.history_label.config(text=history_text)
+    
+    def clear_history(self):
+        """Очистка истории"""
+        if messagebox.askyesno("Подтверждение", "Очистить историю запусков?"):
+            self.launch_history = []
+            self.save_history()
+            self.update_history_display()
     
     def load_apps(self):
         """Загрузка списка приложений из файла"""
@@ -358,6 +466,8 @@ class AppLauncher:
             # Увеличиваем счетчик запусков
             app['launch_count'] = app.get('launch_count', 0) + 1
             self.save_apps()
+            # Добавляем в историю
+            self.add_to_history(app['name'])
             self.filter_apps()  # Обновляем список для отображения счетчика
         except Exception as e:
             messagebox.showerror("Ошибка", f"Не удалось запустить: {str(e)}")
