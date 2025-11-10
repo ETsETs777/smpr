@@ -15,6 +15,7 @@ class AppLauncher:
         
         self.apps_file = "apps.json"
         self.apps = self.load_apps()
+        self.filtered_apps = self.apps.copy()
         
         self.create_widgets()
         self.refresh_apps_list()
@@ -74,6 +75,39 @@ class AppLauncher:
         )
         btn_delete.pack(side=tk.LEFT, padx=5)
         
+        # Поиск
+        search_frame = tk.Frame(self.root, bg='#f0f0f0')
+        search_frame.pack(pady=10, padx=20, fill=tk.X)
+        
+        tk.Label(
+            search_frame,
+            text="🔍 Поиск:",
+            bg='#f0f0f0',
+            font=("Arial", 10)
+        ).pack(side=tk.LEFT, padx=5)
+        
+        self.search_var = tk.StringVar()
+        self.search_var.trace('w', lambda *args: self.filter_apps())
+        search_entry = tk.Entry(
+            search_frame,
+            textvariable=self.search_var,
+            font=("Arial", 10),
+            width=30
+        )
+        search_entry.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=5)
+        
+        btn_clear_search = tk.Button(
+            search_frame,
+            text="✖️",
+            command=lambda: self.search_var.set(""),
+            bg='#757575',
+            fg='white',
+            font=("Arial", 9),
+            width=3,
+            cursor='hand2'
+        )
+        btn_clear_search.pack(side=tk.LEFT, padx=2)
+        
         # Фрейм для списка приложений
         list_frame = tk.Frame(self.root, bg='#f0f0f0')
         list_frame.pack(fill=tk.BOTH, expand=True, padx=20, pady=10)
@@ -96,6 +130,14 @@ class AppLauncher:
         
         # Двойной клик для запуска
         self.apps_listbox.bind('<Double-Button-1>', lambda e: self.launch_selected())
+        
+        # Горячие клавиши
+        self.root.bind('<Return>', lambda e: self.launch_selected())
+        self.root.bind('<Control-n>', lambda e: self.add_app())
+        self.root.bind('<Control-e>', lambda e: self.edit_app())
+        self.root.bind('<Delete>', lambda e: self.delete_app())
+        self.root.bind('<Control-f>', lambda e: search_entry.focus())
+        self.root.bind('<Escape>', lambda e: self.search_var.set("") if self.search_var.get() else self.root.quit())
         
         # Кнопка запуска
         btn_launch = tk.Button(
@@ -126,10 +168,23 @@ class AppLauncher:
         with open(self.apps_file, 'w', encoding='utf-8') as f:
             json.dump(self.apps, f, ensure_ascii=False, indent=2)
     
+    def filter_apps(self):
+        """Фильтрация приложений по поисковому запросу"""
+        search_text = self.search_var.get().lower().strip()
+        if not search_text:
+            self.filtered_apps = self.apps.copy()
+        else:
+            self.filtered_apps = [
+                app for app in self.apps
+                if search_text in app['name'].lower() or
+                   search_text in app.get('type', '').lower()
+            ]
+        self.refresh_apps_list()
+    
     def refresh_apps_list(self):
         """Обновление списка приложений в интерфейсе"""
         self.apps_listbox.delete(0, tk.END)
-        for app in self.apps:
+        for app in self.filtered_apps:
             app_type_icon = {
                 'app': '💻',
                 'cmd': '⚙️',
@@ -144,7 +199,7 @@ class AppLauncher:
         if dialog.result:
             self.apps.append(dialog.result)
             self.save_apps()
-            self.refresh_apps_list()
+            self.filter_apps()  # Обновляем фильтр
     
     def edit_app(self):
         """Редактирование выбранного приложения"""
@@ -154,11 +209,14 @@ class AppLauncher:
             return
         
         index = selection[0]
-        dialog = AppDialog(self.root, "Редактировать приложение", self.apps[index])
+        filtered_app = self.filtered_apps[index]
+        # Находим индекс в основном списке
+        app_index = self.apps.index(filtered_app)
+        dialog = AppDialog(self.root, "Редактировать приложение", self.apps[app_index])
         if dialog.result:
-            self.apps[index] = dialog.result
+            self.apps[app_index] = dialog.result
             self.save_apps()
-            self.refresh_apps_list()
+            self.filter_apps()  # Обновляем фильтр
     
     def delete_app(self):
         """Удаление выбранного приложения"""
@@ -168,10 +226,13 @@ class AppLauncher:
             return
         
         index = selection[0]
-        if messagebox.askyesno("Подтверждение", f"Удалить '{self.apps[index]['name']}'?"):
-            del self.apps[index]
+        filtered_app = self.filtered_apps[index]
+        # Находим индекс в основном списке
+        app_index = self.apps.index(filtered_app)
+        if messagebox.askyesno("Подтверждение", f"Удалить '{filtered_app['name']}'?"):
+            del self.apps[app_index]
             self.save_apps()
-            self.refresh_apps_list()
+            self.filter_apps()  # Обновляем фильтр
     
     def launch_selected(self):
         """Запуск выбранного приложения"""
@@ -181,7 +242,7 @@ class AppLauncher:
             return
         
         index = selection[0]
-        app = self.apps[index]
+        app = self.filtered_apps[index]
         app_type = app.get('type', 'app')
         
         try:
