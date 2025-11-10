@@ -1,0 +1,488 @@
+import tkinter as tk
+from tkinter import ttk, messagebox, filedialog, simpledialog
+import json
+import os
+import subprocess
+import webbrowser
+from pathlib import Path
+
+class AppLauncher:
+    def __init__(self, root):
+        self.root = root
+        self.root.title("Лаунчер приложений")
+        self.root.geometry("800x600")
+        self.root.configure(bg='#f0f0f0')
+        
+        self.apps_file = "apps.json"
+        self.apps = self.load_apps()
+        
+        self.create_widgets()
+        self.refresh_apps_list()
+    
+    def create_widgets(self):
+        # Заголовок
+        header = tk.Label(
+            self.root, 
+            text="🚀 Лаунчер приложений", 
+            font=("Arial", 20, "bold"),
+            bg='#f0f0f0',
+            fg='#333'
+        )
+        header.pack(pady=10)
+        
+        # Фрейм для кнопок управления
+        control_frame = tk.Frame(self.root, bg='#f0f0f0')
+        control_frame.pack(pady=10)
+        
+        # Кнопки управления
+        btn_add = tk.Button(
+            control_frame,
+            text="➕ Добавить",
+            command=self.add_app,
+            bg='#4CAF50',
+            fg='white',
+            font=("Arial", 10, "bold"),
+            padx=15,
+            pady=5,
+            cursor='hand2'
+        )
+        btn_add.pack(side=tk.LEFT, padx=5)
+        
+        btn_edit = tk.Button(
+            control_frame,
+            text="✏️ Редактировать",
+            command=self.edit_app,
+            bg='#2196F3',
+            fg='white',
+            font=("Arial", 10, "bold"),
+            padx=15,
+            pady=5,
+            cursor='hand2'
+        )
+        btn_edit.pack(side=tk.LEFT, padx=5)
+        
+        btn_delete = tk.Button(
+            control_frame,
+            text="🗑️ Удалить",
+            command=self.delete_app,
+            bg='#f44336',
+            fg='white',
+            font=("Arial", 10, "bold"),
+            padx=15,
+            pady=5,
+            cursor='hand2'
+        )
+        btn_delete.pack(side=tk.LEFT, padx=5)
+        
+        # Фрейм для списка приложений
+        list_frame = tk.Frame(self.root, bg='#f0f0f0')
+        list_frame.pack(fill=tk.BOTH, expand=True, padx=20, pady=10)
+        
+        # Скроллбар
+        scrollbar = tk.Scrollbar(list_frame)
+        scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
+        
+        # Список приложений
+        self.apps_listbox = tk.Listbox(
+            list_frame,
+            font=("Arial", 11),
+            bg='white',
+            selectmode=tk.SINGLE,
+            yscrollcommand=scrollbar.set,
+            height=15
+        )
+        self.apps_listbox.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+        scrollbar.config(command=self.apps_listbox.yview)
+        
+        # Двойной клик для запуска
+        self.apps_listbox.bind('<Double-Button-1>', lambda e: self.launch_selected())
+        
+        # Кнопка запуска
+        btn_launch = tk.Button(
+            self.root,
+            text="▶️ Запустить",
+            command=self.launch_selected,
+            bg='#FF9800',
+            fg='white',
+            font=("Arial", 12, "bold"),
+            padx=30,
+            pady=10,
+            cursor='hand2'
+        )
+        btn_launch.pack(pady=10)
+    
+    def load_apps(self):
+        """Загрузка списка приложений из файла"""
+        if os.path.exists(self.apps_file):
+            try:
+                with open(self.apps_file, 'r', encoding='utf-8') as f:
+                    return json.load(f)
+            except:
+                return []
+        return []
+    
+    def save_apps(self):
+        """Сохранение списка приложений в файл"""
+        with open(self.apps_file, 'w', encoding='utf-8') as f:
+            json.dump(self.apps, f, ensure_ascii=False, indent=2)
+    
+    def refresh_apps_list(self):
+        """Обновление списка приложений в интерфейсе"""
+        self.apps_listbox.delete(0, tk.END)
+        for app in self.apps:
+            app_type_icon = {
+                'app': '💻',
+                'cmd': '⚙️',
+                'web': '🌐'
+            }
+            icon = app_type_icon.get(app.get('type', 'app'), '📌')
+            self.apps_listbox.insert(tk.END, f"{icon} {app['name']}")
+    
+    def add_app(self):
+        """Добавление нового приложения"""
+        dialog = AppDialog(self.root, "Добавить приложение")
+        if dialog.result:
+            self.apps.append(dialog.result)
+            self.save_apps()
+            self.refresh_apps_list()
+    
+    def edit_app(self):
+        """Редактирование выбранного приложения"""
+        selection = self.apps_listbox.curselection()
+        if not selection:
+            messagebox.showwarning("Предупреждение", "Выберите приложение для редактирования")
+            return
+        
+        index = selection[0]
+        dialog = AppDialog(self.root, "Редактировать приложение", self.apps[index])
+        if dialog.result:
+            self.apps[index] = dialog.result
+            self.save_apps()
+            self.refresh_apps_list()
+    
+    def delete_app(self):
+        """Удаление выбранного приложения"""
+        selection = self.apps_listbox.curselection()
+        if not selection:
+            messagebox.showwarning("Предупреждение", "Выберите приложение для удаления")
+            return
+        
+        index = selection[0]
+        if messagebox.askyesno("Подтверждение", f"Удалить '{self.apps[index]['name']}'?"):
+            del self.apps[index]
+            self.save_apps()
+            self.refresh_apps_list()
+    
+    def launch_selected(self):
+        """Запуск выбранного приложения"""
+        selection = self.apps_listbox.curselection()
+        if not selection:
+            messagebox.showwarning("Предупреждение", "Выберите приложение для запуска")
+            return
+        
+        index = selection[0]
+        app = self.apps[index]
+        app_type = app.get('type', 'app')
+        
+        try:
+            if app_type == 'app':
+                self.launch_application(app)
+            elif app_type == 'cmd':
+                self.launch_command(app)
+            elif app_type == 'web':
+                self.launch_web(app)
+        except Exception as e:
+            messagebox.showerror("Ошибка", f"Не удалось запустить: {str(e)}")
+    
+    def launch_application(self, app):
+        """Запуск приложения"""
+        path = app.get('path', '')
+        if not path:
+            messagebox.showerror("Ошибка", "Путь к приложению не указан")
+            return
+        
+        if not os.path.exists(path):
+            messagebox.showerror("Ошибка", f"Файл не найден: {path}")
+            return
+        
+        # Запуск приложения
+        if os.name == 'nt':  # Windows
+            subprocess.Popen([path], shell=True)
+        else:  # Linux/Mac
+            subprocess.Popen([path])
+    
+    def launch_command(self, app):
+        """Запуск команды в cmd/терминале"""
+        command = app.get('command', '')
+        if not command:
+            messagebox.showerror("Ошибка", "Команда не указана")
+            return
+        
+        # Запуск команды в новом окне cmd
+        if os.name == 'nt':  # Windows
+            subprocess.Popen(
+                ['cmd', '/c', 'start', 'cmd', '/k', command],
+                shell=True
+            )
+        else:  # Linux/Mac
+            subprocess.Popen(['x-terminal-emulator', '-e', 'bash', '-c', f'{command}; exec bash'])
+    
+    def launch_web(self, app):
+        """Открытие веб-страницы"""
+        url = app.get('url', '')
+        if not url:
+            messagebox.showerror("Ошибка", "URL не указан")
+            return
+        
+        # Добавляем http:// если протокол не указан
+        if not url.startswith(('http://', 'https://')):
+            url = 'https://' + url
+        
+        webbrowser.open(url)
+
+
+class AppDialog:
+    def __init__(self, parent, title, app_data=None):
+        self.result = None
+        
+        self.dialog = tk.Toplevel(parent)
+        self.dialog.title(title)
+        self.dialog.geometry("500x400")
+        self.dialog.configure(bg='#f0f0f0')
+        self.dialog.transient(parent)
+        self.dialog.grab_set()
+        
+        # Центрирование окна
+        self.dialog.update_idletasks()
+        x = (self.dialog.winfo_screenwidth() // 2) - (500 // 2)
+        y = (self.dialog.winfo_screenheight() // 2) - (400 // 2)
+        self.dialog.geometry(f"500x400+{x}+{y}")
+        
+        # Данные приложения
+        if app_data:
+            self.name = app_data.get('name', '')
+            self.type = app_data.get('type', 'app')
+            self.path = app_data.get('path', '')
+            self.command = app_data.get('command', '')
+            self.url = app_data.get('url', '')
+        else:
+            self.name = ''
+            self.type = 'app'
+            self.path = ''
+            self.command = ''
+            self.url = ''
+        
+        self.create_widgets()
+        
+        # Ожидание закрытия окна
+        self.dialog.wait_window()
+    
+    def create_widgets(self):
+        # Название
+        tk.Label(
+            self.dialog,
+            text="Название:",
+            bg='#f0f0f0',
+            font=("Arial", 10)
+        ).pack(pady=5)
+        
+        self.name_entry = tk.Entry(self.dialog, font=("Arial", 10), width=50)
+        self.name_entry.pack(pady=5)
+        self.name_entry.insert(0, self.name)
+        
+        # Тип
+        tk.Label(
+            self.dialog,
+            text="Тип:",
+            bg='#f0f0f0',
+            font=("Arial", 10)
+        ).pack(pady=5)
+        
+        self.type_var = tk.StringVar(value=self.type)
+        type_frame = tk.Frame(self.dialog, bg='#f0f0f0')
+        type_frame.pack(pady=5)
+        
+        tk.Radiobutton(
+            type_frame,
+            text="💻 Приложение",
+            variable=self.type_var,
+            value="app",
+            bg='#f0f0f0',
+            font=("Arial", 10),
+            command=self.on_type_change
+        ).pack(side=tk.LEFT, padx=10)
+        
+        tk.Radiobutton(
+            type_frame,
+            text="⚙️ Команда CMD",
+            variable=self.type_var,
+            value="cmd",
+            bg='#f0f0f0',
+            font=("Arial", 10),
+            command=self.on_type_change
+        ).pack(side=tk.LEFT, padx=10)
+        
+        tk.Radiobutton(
+            type_frame,
+            text="🌐 Веб-страница",
+            variable=self.type_var,
+            value="web",
+            bg='#f0f0f0',
+            font=("Arial", 10),
+            command=self.on_type_change
+        ).pack(side=tk.LEFT, padx=10)
+        
+        # Путь/Команда/URL
+        self.path_frame = tk.Frame(self.dialog, bg='#f0f0f0')
+        self.path_frame.pack(pady=10, fill=tk.X, padx=20)
+        
+        self.path_label = tk.Label(
+            self.path_frame,
+            text="Путь к приложению:",
+            bg='#f0f0f0',
+            font=("Arial", 10)
+        )
+        self.path_label.pack(anchor=tk.W)
+        
+        path_input_frame = tk.Frame(self.path_frame, bg='#f0f0f0')
+        path_input_frame.pack(fill=tk.X, pady=5)
+        
+        self.path_entry = tk.Entry(path_input_frame, font=("Arial", 10))
+        self.path_entry.pack(side=tk.LEFT, fill=tk.X, expand=True)
+        
+        if self.type == 'app':
+            self.path_entry.insert(0, self.path)
+            btn_browse = tk.Button(
+                path_input_frame,
+                text="Обзор...",
+                command=self.browse_file,
+                bg='#2196F3',
+                fg='white',
+                font=("Arial", 9)
+            )
+            btn_browse.pack(side=tk.LEFT, padx=5)
+        elif self.type == 'cmd':
+            self.path_entry.insert(0, self.command)
+        elif self.type == 'web':
+            self.path_entry.insert(0, self.url)
+        
+        # Кнопки
+        btn_frame = tk.Frame(self.dialog, bg='#f0f0f0')
+        btn_frame.pack(pady=20)
+        
+        tk.Button(
+            btn_frame,
+            text="Сохранить",
+            command=self.save,
+            bg='#4CAF50',
+            fg='white',
+            font=("Arial", 10, "bold"),
+            padx=20,
+            pady=5,
+            cursor='hand2'
+        ).pack(side=tk.LEFT, padx=10)
+        
+        tk.Button(
+            btn_frame,
+            text="Отмена",
+            command=self.cancel,
+            bg='#757575',
+            fg='white',
+            font=("Arial", 10, "bold"),
+            padx=20,
+            pady=5,
+            cursor='hand2'
+        ).pack(side=tk.LEFT, padx=10)
+    
+    def on_type_change(self):
+        """Обновление интерфейса при изменении типа"""
+        self.type = self.type_var.get()
+        
+        # Очистка поля ввода
+        self.path_entry.delete(0, tk.END)
+        
+        if self.type == 'app':
+            self.path_label.config(text="Путь к приложению:")
+            self.path_entry.insert(0, self.path)
+            # Показываем кнопку обзора
+            for widget in self.path_frame.winfo_children():
+                if isinstance(widget, tk.Frame):
+                    for child in widget.winfo_children():
+                        if isinstance(child, tk.Button):
+                            child.pack(side=tk.LEFT, padx=5)
+        elif self.type == 'cmd':
+            self.path_label.config(text="Команда для выполнения:")
+            self.path_entry.insert(0, self.command)
+            # Скрываем кнопку обзора
+            for widget in self.path_frame.winfo_children():
+                if isinstance(widget, tk.Frame):
+                    for child in widget.winfo_children():
+                        if isinstance(child, tk.Button):
+                            child.pack_forget()
+        elif self.type == 'web':
+            self.path_label.config(text="URL веб-страницы:")
+            self.path_entry.insert(0, self.url)
+            # Скрываем кнопку обзора
+            for widget in self.path_frame.winfo_children():
+                if isinstance(widget, tk.Frame):
+                    for child in widget.winfo_children():
+                        if isinstance(child, tk.Button):
+                            child.pack_forget()
+    
+    def browse_file(self):
+        """Выбор файла приложения"""
+        filename = filedialog.askopenfilename(
+            title="Выберите приложение",
+            filetypes=[
+                ("Все файлы", "*.*"),
+                ("Исполняемые файлы", "*.exe"),
+                ("Ярлыки", "*.lnk")
+            ]
+        )
+        if filename:
+            self.path_entry.delete(0, tk.END)
+            self.path_entry.insert(0, filename)
+    
+    def save(self):
+        """Сохранение данных"""
+        name = self.name_entry.get().strip()
+        if not name:
+            messagebox.showwarning("Предупреждение", "Введите название")
+            return
+        
+        app_type = self.type_var.get()
+        path_value = self.path_entry.get().strip()
+        
+        if not path_value:
+            messagebox.showwarning("Предупреждение", "Заполните поле пути/команды/URL")
+            return
+        
+        self.result = {
+            'name': name,
+            'type': app_type
+        }
+        
+        if app_type == 'app':
+            self.result['path'] = path_value
+        elif app_type == 'cmd':
+            self.result['command'] = path_value
+        elif app_type == 'web':
+            self.result['url'] = path_value
+        
+        self.dialog.destroy()
+    
+    def cancel(self):
+        """Отмена"""
+        self.dialog.destroy()
+
+
+def main():
+    root = tk.Tk()
+    app = AppLauncher(root)
+    root.mainloop()
+
+
+if __name__ == "__main__":
+    main()
+
+

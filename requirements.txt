@@ -1,0 +1,10 @@
+# Все необходимые библиотеки уже встроены в Python
+# tkinter - встроен в Python (на Windows и большинстве Linux дистрибутивов)
+# json, os, subprocess, webbrowser - встроенные модули Python
+
+# Если tkinter не установлен (редко на Linux), установите:
+# Ubuntu/Debian: sudo apt-get install python3-tk
+# Fedora: sudo dnf install python3-tkinter
+# macOS: обычно уже установлен
+
+
