@@ -580,14 +580,46 @@ class AppLauncher:
             messagebox.showerror("Ошибка", f"Файл не найден: {path}\n\nПроверьте правильность пути.")
             return
         
+        # Получаем аргументы
+        args_str = app.get('args', '').strip()
+        args_list = []
+        if args_str:
+            # Простой парсинг аргументов (разделение по пробелам)
+            args_list = args_str.split()
+        
         # Запуск приложения
         try:
             if os.name == 'nt':  # Windows
-                subprocess.Popen([path], shell=True)
+                cmd = [path] + args_list
+                subprocess.Popen(cmd, shell=True)
             else:  # Linux/Mac
-                subprocess.Popen([path])
+                cmd = [path] + args_list
+                subprocess.Popen(cmd)
         except Exception as e:
             messagebox.showerror("Ошибка запуска", f"Не удалось запустить приложение:\n{str(e)}")
+    
+    def expand_env_vars(self, text):
+        """Подстановка переменных окружения"""
+        import re
+        if os.name == 'nt':  # Windows: %VAR%
+            pattern = r'%(\w+)%'
+            def replace_var(match):
+                var_name = match.group(1)
+                return os.environ.get(var_name, match.group(0))
+            return re.sub(pattern, replace_var, text)
+        else:  # Linux/Mac: ${VAR} или $VAR
+            # Поддержка ${VAR}
+            pattern = r'\$\{(\w+)\}'
+            def replace_var(match):
+                var_name = match.group(1)
+                return os.environ.get(var_name, match.group(0))
+            text = re.sub(pattern, replace_var, text)
+            # Поддержка $VAR
+            pattern = r'\$(\w+)'
+            def replace_var_simple(match):
+                var_name = match.group(1)
+                return os.environ.get(var_name, match.group(0))
+            return re.sub(pattern, replace_var_simple, text)
     
     def launch_command(self, app):
         """Запуск команды в cmd/терминале"""
@@ -595,6 +627,9 @@ class AppLauncher:
         if not command:
             messagebox.showerror("Ошибка", "Команда не указана")
             return
+        
+        # Подстановка переменных окружения
+        command = self.expand_env_vars(command)
         
         # Запуск команды в новом окне cmd
         try:
@@ -649,12 +684,14 @@ class AppDialog:
             self.path = app_data.get('path', '')
             self.command = app_data.get('command', '')
             self.url = app_data.get('url', '')
+            self.args = app_data.get('args', '')
         else:
             self.name = ''
             self.type = 'app'
             self.path = ''
             self.command = ''
             self.url = ''
+            self.args = ''
         
         self.create_widgets()
         
@@ -750,6 +787,38 @@ class AppDialog:
         elif self.type == 'web':
             self.path_entry.insert(0, self.url)
         
+        # Аргументы (только для приложений)
+        self.args_frame = tk.Frame(self.dialog, bg='#f0f0f0')
+        self.args_frame.pack(pady=5, fill=tk.X, padx=20)
+        
+        self.args_label = tk.Label(
+            self.args_frame,
+            text="Аргументы командной строки (опционально):",
+            bg='#f0f0f0',
+            font=("Arial", 9)
+        )
+        self.args_label.pack(anchor=tk.W)
+        
+        self.args_entry = tk.Entry(self.args_frame, font=("Arial", 9), width=50)
+        self.args_entry.pack(fill=tk.X, pady=2)
+        if self.type == 'app':
+            self.args_entry.insert(0, self.args)
+            self.args_frame.pack(pady=5, fill=tk.X, padx=20)
+        else:
+            self.args_frame.pack_forget()
+        
+        # Подсказка для переменных окружения
+        if self.type == 'cmd':
+            hint_label = tk.Label(
+                self.dialog,
+                text="💡 Подсказка: Используйте %VAR% для переменных окружения (Windows)\n   или ${VAR} для переменных окружения (Linux/Mac)",
+                bg='#f0f0f0',
+                font=("Arial", 8),
+                fg='#666',
+                justify=tk.LEFT
+            )
+            hint_label.pack(pady=5, padx=20, anchor=tk.W)
+        
         # Кнопки
         btn_frame = tk.Frame(self.dialog, bg='#f0f0f0')
         btn_frame.pack(pady=20)
@@ -794,6 +863,10 @@ class AppDialog:
                     for child in widget.winfo_children():
                         if isinstance(child, tk.Button):
                             child.pack(side=tk.LEFT, padx=5)
+            # Показываем поле аргументов
+            self.args_frame.pack(pady=5, fill=tk.X, padx=20)
+            self.args_entry.delete(0, tk.END)
+            self.args_entry.insert(0, self.args)
         elif self.type == 'cmd':
             self.path_label.config(text="Команда для выполнения:")
             self.path_entry.insert(0, self.command)
@@ -803,6 +876,8 @@ class AppDialog:
                     for child in widget.winfo_children():
                         if isinstance(child, tk.Button):
                             child.pack_forget()
+            # Скрываем поле аргументов
+            self.args_frame.pack_forget()
         elif self.type == 'web':
             self.path_label.config(text="URL веб-страницы:")
             self.path_entry.insert(0, self.url)
@@ -812,6 +887,8 @@ class AppDialog:
                     for child in widget.winfo_children():
                         if isinstance(child, tk.Button):
                             child.pack_forget()
+            # Скрываем поле аргументов
+            self.args_frame.pack_forget()
     
     def browse_file(self):
         """Выбор файла приложения"""
@@ -902,6 +979,7 @@ class AppDialog:
         
         if app_type == 'app':
             self.result['path'] = path_value
+            self.result['args'] = self.args_entry.get().strip()
         elif app_type == 'cmd':
             self.result['command'] = path_value
         elif app_type == 'web':
