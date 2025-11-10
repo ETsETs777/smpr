@@ -97,6 +97,32 @@ class AppLauncher:
         )
         btn_favorite.pack(side=tk.LEFT, padx=5)
         
+        btn_export = tk.Button(
+            control_frame,
+            text="📤 Экспорт",
+            command=self.export_apps,
+            bg='#9C27B0',
+            fg='white',
+            font=("Arial", 10, "bold"),
+            padx=15,
+            pady=5,
+            cursor='hand2'
+        )
+        btn_export.pack(side=tk.LEFT, padx=5)
+        
+        btn_import = tk.Button(
+            control_frame,
+            text="📥 Импорт",
+            command=self.import_apps,
+            bg='#9C27B0',
+            fg='white',
+            font=("Arial", 10, "bold"),
+            padx=15,
+            pady=5,
+            cursor='hand2'
+        )
+        btn_import.pack(side=tk.LEFT, padx=5)
+        
         # Поиск
         search_frame = tk.Frame(self.root, bg='#f0f0f0')
         search_frame.pack(pady=10, padx=20, fill=tk.X)
@@ -324,6 +350,60 @@ class AppLauncher:
             self.launch_history = []
             self.save_history()
             self.update_history_display()
+    
+    def export_apps(self):
+        """Экспорт списка приложений"""
+        filename = filedialog.asksaveasfilename(
+            title="Экспорт приложений",
+            defaultextension=".json",
+            filetypes=[("JSON files", "*.json"), ("All files", "*.*")]
+        )
+        if filename:
+            try:
+                with open(filename, 'w', encoding='utf-8') as f:
+                    json.dump(self.apps, f, ensure_ascii=False, indent=2)
+                messagebox.showinfo("Успех", f"Приложения экспортированы в:\n{filename}")
+            except Exception as e:
+                messagebox.showerror("Ошибка", f"Не удалось экспортировать:\n{str(e)}")
+    
+    def import_apps(self):
+        """Импорт списка приложений"""
+        filename = filedialog.askopenfilename(
+            title="Импорт приложений",
+            filetypes=[("JSON files", "*.json"), ("All files", "*.*")]
+        )
+        if filename:
+            try:
+                with open(filename, 'r', encoding='utf-8') as f:
+                    imported_apps = json.load(f)
+                
+                if not isinstance(imported_apps, list):
+                    messagebox.showerror("Ошибка", "Неверный формат файла")
+                    return
+                
+                if messagebox.askyesno("Подтверждение", 
+                    f"Найдено {len(imported_apps)} приложений.\n"
+                    f"Добавить к существующим или заменить?"):
+                    # Добавить к существующим
+                    self.apps.extend(imported_apps)
+                else:
+                    # Заменить
+                    self.apps = imported_apps
+                
+                # Инициализируем поля
+                for app in self.apps:
+                    if 'launch_count' not in app:
+                        app['launch_count'] = 0
+                    if 'favorite' not in app:
+                        app['favorite'] = False
+                
+                self.save_apps()
+                self.filter_apps()
+                messagebox.showinfo("Успех", f"Импортировано {len(imported_apps)} приложений")
+            except json.JSONDecodeError:
+                messagebox.showerror("Ошибка", "Неверный формат JSON файла")
+            except Exception as e:
+                messagebox.showerror("Ошибка", f"Не удалось импортировать:\n{str(e)}")
     
     def load_apps(self):
         """Загрузка списка приложений из файла"""
@@ -747,6 +827,37 @@ class AppDialog:
             self.path_entry.delete(0, tk.END)
             self.path_entry.insert(0, filename)
     
+    def validate_path(self, path):
+        """Валидация пути к приложению"""
+        if not path:
+            return False, "Путь не может быть пустым"
+        if not os.path.exists(path):
+            return False, f"Файл не найден: {path}"
+        if not os.path.isfile(path):
+            return False, f"Указанный путь не является файлом: {path}"
+        return True, ""
+    
+    def validate_url(self, url):
+        """Валидация URL"""
+        if not url:
+            return False, "URL не может быть пустым"
+        # Простая проверка формата URL
+        url_lower = url.lower()
+        if url_lower.startswith(('http://', 'https://')):
+            return True, ""
+        # Если нет протокола, проверим что это похоже на домен
+        if '.' in url and len(url.split('.')) >= 2:
+            return True, ""
+        return False, "Неверный формат URL"
+    
+    def validate_command(self, command):
+        """Валидация команды"""
+        if not command:
+            return False, "Команда не может быть пустой"
+        if len(command.strip()) < 1:
+            return False, "Команда слишком короткая"
+        return True, ""
+    
     def save(self):
         """Сохранение данных"""
         name = self.name_entry.get().strip()
@@ -760,6 +871,29 @@ class AppDialog:
         if not path_value:
             messagebox.showwarning("Предупреждение", "Заполните поле пути/команды/URL")
             return
+        
+        # Валидация в зависимости от типа
+        if app_type == 'app':
+            is_valid, error_msg = self.validate_path(path_value)
+            if not is_valid:
+                if messagebox.askyesno("Предупреждение", 
+                    f"{error_msg}\n\nСохранить все равно?"):
+                    pass  # Пользователь подтвердил
+                else:
+                    return
+        elif app_type == 'cmd':
+            is_valid, error_msg = self.validate_command(path_value)
+            if not is_valid:
+                messagebox.showwarning("Ошибка валидации", error_msg)
+                return
+        elif app_type == 'web':
+            is_valid, error_msg = self.validate_url(path_value)
+            if not is_valid:
+                if messagebox.askyesno("Предупреждение", 
+                    f"{error_msg}\n\nСохранить все равно?"):
+                    pass  # Пользователь подтвердил
+                else:
+                    return
         
         self.result = {
             'name': name,
