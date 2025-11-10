@@ -17,6 +17,13 @@ class AppLauncher:
         self.apps = self.load_apps()
         self.filtered_apps = self.apps.copy()
         
+        # Инициализируем счетчики запусков если их нет
+        for app in self.apps:
+            if 'launch_count' not in app:
+                app['launch_count'] = 0
+            if 'favorite' not in app:
+                app['favorite'] = False
+        
         self.create_widgets()
         self.refresh_apps_list()
     
@@ -74,6 +81,19 @@ class AppLauncher:
             cursor='hand2'
         )
         btn_delete.pack(side=tk.LEFT, padx=5)
+        
+        btn_favorite = tk.Button(
+            control_frame,
+            text="⭐ Избранное",
+            command=self.toggle_favorite,
+            bg='#FFC107',
+            fg='white',
+            font=("Arial", 10, "bold"),
+            padx=15,
+            pady=5,
+            cursor='hand2'
+        )
+        btn_favorite.pack(side=tk.LEFT, padx=5)
         
         # Поиск
         search_frame = tk.Frame(self.root, bg='#f0f0f0')
@@ -247,12 +267,20 @@ class AppLauncher:
                 'web': '🌐'
             }
             icon = app_type_icon.get(app.get('type', 'app'), '📌')
-            self.apps_listbox.insert(tk.END, f"{icon} {app['name']}")
+            favorite_icon = '⭐' if app.get('favorite', False) else ''
+            launch_count = app.get('launch_count', 0)
+            count_text = f" ({launch_count})" if launch_count > 0 else ""
+            self.apps_listbox.insert(tk.END, f"{favorite_icon}{icon} {app['name']}{count_text}")
     
     def add_app(self):
         """Добавление нового приложения"""
         dialog = AppDialog(self.root, "Добавить приложение")
         if dialog.result:
+            # Инициализируем поля по умолчанию
+            if 'launch_count' not in dialog.result:
+                dialog.result['launch_count'] = 0
+            if 'favorite' not in dialog.result:
+                dialog.result['favorite'] = False
             self.apps.append(dialog.result)
             self.save_apps()
             self.filter_apps()  # Обновляем фильтр
@@ -298,7 +326,10 @@ class AppLauncher:
             return
         
         index = selection[0]
-        app = self.filtered_apps[index]
+        filtered_app = self.filtered_apps[index]
+        # Находим индекс в основном списке
+        app_index = self.apps.index(filtered_app)
+        app = self.apps[app_index]
         app_type = app.get('type', 'app')
         
         try:
@@ -308,8 +339,30 @@ class AppLauncher:
                 self.launch_command(app)
             elif app_type == 'web':
                 self.launch_web(app)
+            
+            # Увеличиваем счетчик запусков
+            app['launch_count'] = app.get('launch_count', 0) + 1
+            self.save_apps()
+            self.filter_apps()  # Обновляем список для отображения счетчика
         except Exception as e:
             messagebox.showerror("Ошибка", f"Не удалось запустить: {str(e)}")
+    
+    def toggle_favorite(self):
+        """Переключение избранного статуса"""
+        selection = self.apps_listbox.curselection()
+        if not selection:
+            messagebox.showwarning("Предупреждение", "Выберите приложение")
+            return
+        
+        index = selection[0]
+        filtered_app = self.filtered_apps[index]
+        # Находим индекс в основном списке
+        app_index = self.apps.index(filtered_app)
+        app = self.apps[app_index]
+        
+        app['favorite'] = not app.get('favorite', False)
+        self.save_apps()
+        self.filter_apps()  # Обновляем список
     
     def launch_application(self, app):
         """Запуск приложения"""
