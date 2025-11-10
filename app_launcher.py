@@ -218,7 +218,7 @@ class AppLauncher:
             list_frame,
             font=("Arial", 11),
             bg='white',
-            selectmode=tk.SINGLE,
+            selectmode=tk.EXTENDED,
             yscrollcommand=scrollbar.set,
             height=15
         )
@@ -256,6 +256,19 @@ class AppLauncher:
             cursor='hand2'
         )
         btn_launch.pack(pady=10)
+        
+        btn_launch_multi = tk.Button(
+            self.root,
+            text="▶️ Запустить выбранные",
+            command=self.launch_multiple,
+            bg='#9E9E9E',
+            fg='white',
+            font=("Arial", 10, "bold"),
+            padx=20,
+            pady=5,
+            cursor='hand2'
+        )
+        btn_launch_multi.pack(pady=5)
         
         history_frame = tk.Frame(self.root, bg='#f0f0f0')
         history_frame.pack(pady=5, padx=20, fill=tk.X)
@@ -554,6 +567,50 @@ class AppLauncher:
             error_msg = f"Не удалось запустить: {str(e)}"
             self.logger.error(f"Failed to launch {app.get('name', 'unknown')}: {str(e)}")
             messagebox.showerror("Ошибка", error_msg)
+    
+    def launch_multiple(self):
+        """Запуск нескольких выбранных приложений"""
+        selections = self.apps_listbox.curselection()
+        if not selections:
+            messagebox.showwarning("Предупреждение", "Выберите приложения для запуска")
+            return
+        
+        if len(selections) == 1:
+            self.launch_selected()
+            return
+        
+        launched = 0
+        failed = 0
+        
+        for index in selections:
+            try:
+                filtered_app = self.filtered_apps[index]
+                app_index = self.apps.index(filtered_app)
+                app = self.apps[app_index]
+                app_type = app.get('type', 'app')
+                
+                if app_type == 'app':
+                    self.launch_application(app)
+                elif app_type == 'cmd':
+                    self.launch_command(app)
+                elif app_type == 'web':
+                    self.launch_web(app)
+                
+                app['launch_count'] = app.get('launch_count', 0) + 1
+                self.add_to_history(app['name'])
+                launched += 1
+                self.logger.info(f"Launched app: {app['name']} (type: {app_type})")
+            except Exception as e:
+                failed += 1
+                self.logger.error(f"Failed to launch {app.get('name', 'unknown')}: {str(e)}")
+        
+        self.save_apps()
+        self.filter_apps()
+        
+        if failed > 0:
+            messagebox.showwarning("Результат", f"Запущено: {launched}\nОшибок: {failed}")
+        else:
+            messagebox.showinfo("Успех", f"Запущено приложений: {launched}")
     
     def toggle_favorite(self):
         """Переключение избранного статуса"""
