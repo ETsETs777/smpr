@@ -5,6 +5,8 @@ import os
 import subprocess
 import webbrowser
 from pathlib import Path
+from datetime import datetime
+import logging
 
 class AppLauncher:
     def __init__(self, root):
@@ -15,9 +17,22 @@ class AppLauncher:
         
         self.apps_file = "apps.json"
         self.history_file = "history.json"
+        self.log_file = "app_launcher.log"
         self.apps = self.load_apps()
         self.filtered_apps = self.apps.copy()
         self.launch_history = self.load_history()
+        
+        # Настройка логирования
+        logging.basicConfig(
+            level=logging.INFO,
+            format='%(asctime)s - %(levelname)s - %(message)s',
+            handlers=[
+                logging.FileHandler(self.log_file, encoding='utf-8'),
+                logging.StreamHandler()
+            ]
+        )
+        self.logger = logging.getLogger(__name__)
+        self.logger.info("Application launcher started")
         
         # Инициализируем счетчики запусков если их нет
         for app in self.apps:
@@ -363,8 +378,11 @@ class AppLauncher:
                 with open(filename, 'w', encoding='utf-8') as f:
                     json.dump(self.apps, f, ensure_ascii=False, indent=2)
                 messagebox.showinfo("Успех", f"Приложения экспортированы в:\n{filename}")
+                self.logger.info(f"Exported {len(self.apps)} apps to {filename}")
             except Exception as e:
-                messagebox.showerror("Ошибка", f"Не удалось экспортировать:\n{str(e)}")
+                error_msg = f"Не удалось экспортировать:\n{str(e)}"
+                self.logger.error(f"Export failed: {str(e)}")
+                messagebox.showerror("Ошибка", error_msg)
     
     def import_apps(self):
         """Импорт списка приложений"""
@@ -400,10 +418,15 @@ class AppLauncher:
                 self.save_apps()
                 self.filter_apps()
                 messagebox.showinfo("Успех", f"Импортировано {len(imported_apps)} приложений")
+                self.logger.info(f"Imported {len(imported_apps)} apps from {filename}")
             except json.JSONDecodeError:
-                messagebox.showerror("Ошибка", "Неверный формат JSON файла")
+                error_msg = "Неверный формат JSON файла"
+                self.logger.error(f"Import failed: Invalid JSON format in {filename}")
+                messagebox.showerror("Ошибка", error_msg)
             except Exception as e:
-                messagebox.showerror("Ошибка", f"Не удалось импортировать:\n{str(e)}")
+                error_msg = f"Не удалось импортировать:\n{str(e)}"
+                self.logger.error(f"Import failed: {str(e)}")
+                messagebox.showerror("Ошибка", error_msg)
     
     def load_apps(self):
         """Загрузка списка приложений из файла"""
@@ -487,6 +510,7 @@ class AppLauncher:
             self.apps.append(dialog.result)
             self.save_apps()
             self.filter_apps()  # Обновляем фильтр
+            self.logger.info(f"Added app: {dialog.result['name']} (type: {dialog.result['type']})")
     
     def edit_app(self):
         """Редактирование выбранного приложения"""
@@ -501,9 +525,11 @@ class AppLauncher:
         app_index = self.apps.index(filtered_app)
         dialog = AppDialog(self.root, "Редактировать приложение", self.apps[app_index])
         if dialog.result:
+            old_name = self.apps[app_index]['name']
             self.apps[app_index] = dialog.result
             self.save_apps()
             self.filter_apps()  # Обновляем фильтр
+            self.logger.info(f"Edited app: {old_name} -> {dialog.result['name']}")
     
     def delete_app(self):
         """Удаление выбранного приложения"""
@@ -517,9 +543,11 @@ class AppLauncher:
         # Находим индекс в основном списке
         app_index = self.apps.index(filtered_app)
         if messagebox.askyesno("Подтверждение", f"Удалить '{filtered_app['name']}'?"):
+            app_name = filtered_app['name']
             del self.apps[app_index]
             self.save_apps()
             self.filter_apps()  # Обновляем фильтр
+            self.logger.info(f"Deleted app: {app_name}")
     
     def launch_selected(self):
         """Запуск выбранного приложения"""
@@ -549,8 +577,11 @@ class AppLauncher:
             # Добавляем в историю
             self.add_to_history(app['name'])
             self.filter_apps()  # Обновляем список для отображения счетчика
+            self.logger.info(f"Launched app: {app['name']} (type: {app_type})")
         except Exception as e:
-            messagebox.showerror("Ошибка", f"Не удалось запустить: {str(e)}")
+            error_msg = f"Не удалось запустить: {str(e)}"
+            self.logger.error(f"Failed to launch {app.get('name', 'unknown')}: {str(e)}")
+            messagebox.showerror("Ошибка", error_msg)
     
     def toggle_favorite(self):
         """Переключение избранного статуса"""
@@ -568,6 +599,8 @@ class AppLauncher:
         app['favorite'] = not app.get('favorite', False)
         self.save_apps()
         self.filter_apps()  # Обновляем список
+        status = "added to" if app['favorite'] else "removed from"
+        self.logger.info(f"App '{app['name']}' {status} favorites")
     
     def launch_application(self, app):
         """Запуск приложения"""

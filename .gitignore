@@ -25,6 +25,8 @@ wheels/
 
 # Приложения
 apps.json
+history.json
+app_launcher.log
 
 # IDE
 .vscode/
